@@ -52,7 +52,7 @@ function showError(message) {
   $('#app-error').textContent = message;
   $('#app-error').classList.toggle('hidden', !message);
   if (message && changed) toast(message);
-  if(isAndroid()) for(const dialog of all('#subscription-dialog, #openflux-dialog')) {
+  if(isAndroid()) for(const dialog of all('#subscription-dialog')) {
     let inline=dialog.querySelector('[data-inline-error]');
     if(!inline) {inline=document.createElement('p');inline.dataset.inlineError='true';inline.className='notice error hidden';inline.setAttribute('role','alert');dialog.append(inline);dialog.addEventListener('close',()=>showError(''));}
     inline.textContent=dialog.open?message:'';inline.classList.toggle('hidden',!dialog.open||!message);
@@ -227,7 +227,7 @@ function renderControls() {
   disable('#telegram-connect, #telegram-copy', busy || !state.telegramActive, 'Сначала запустите прокси');
   const canStart = (!state.active && (isAndroid() || state.verifiedStrategy)) || (!state.vlessActive && state.vlessConfigured) || (!state.telegramActive && state.telegram?.enabled);
   disable('#start-all', busy || !canStart || dirty('dpi') || dirty('vless') || dirty('telegram'), 'Сначала настройте компоненты и сохраните изменения');
-  const canStop = state.active || state.vlessActive || state.telegramActive || ['starting','connecting','connected'].includes(state.openFlux?.phase) || Boolean(pending) || Boolean(state.operation);
+  const canStop = state.active || state.vlessActive || state.telegramActive || Boolean(pending) || Boolean(state.operation);
   disable('#stop-all', !canStop || pending?.kind === 'stop', 'Все компоненты уже остановлены');
   disable('#autostart-toggle, #run-check, #refresh-log, #export-diagnostics, #clear-diagnostics', busy, 'Дождитесь завершения операции');
   disable('#delete-vless', busy || state.vlessActive || (!state.vlessConfigured && !state.vlessServers?.length), 'Сначала остановите VLESS');
@@ -285,28 +285,13 @@ async function checkAndroidUpdates(force) {
 function renderState() {
   if (!state) return;
   renderUpdates();
-  if(isAndroid() && state.openFlux) {
-    let card=$('#openflux-card');
-    if(!card) {
-      card=document.createElement('article');card.id='openflux-card';card.className='panel component-card';
-      card.innerHTML='<div class="component-heading"><span class="component-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h12l-3-3m7 11H8l3 3M16 8l-3 3M8 16l3-3"/></svg></span><span class="route-state" id="openflux-state"></span></div><h3>OpenFlux</h3><p class="component-subtitle">Экспериментальный туннель</p><p class="component-detail" id="openflux-detail"></p><div class="card-actions"><button class="button tonal" id="toggle-openflux">Включить</button><button class="text-button" id="configure-openflux">Подключение →</button></div>';
-      $('.component-grid').append(card);
-    }
-    const flux=state.openFlux,active=['starting','connecting','connected'].includes(flux.phase);
-    card.classList.toggle('is-running',active);
-    $('#openflux-state').textContent=flux.phase==='connected'?'Узел подключён':active?'Подключаемся…':flux.phase==='error'?'Нет соединения':flux.configured?'Готов к проверке':'Нет подключения';
-    $('#openflux-detail').textContent=active||flux.phase==='error'?flux.message:'Нужен свой выходной узел. Работает отдельно от DPI и VPN.';
-    $('#toggle-openflux').textContent=active?'Остановить':'Проверить OpenFlux';
-    $('#configure-openflux').disabled=active;
-  }
-  const fluxActive=['starting','connecting','connected'].includes(state.openFlux?.phase);
-  const running = [state.active && 'DPI', state.vlessActive && 'VPN', state.telegramActive && 'Telegram', fluxActive && 'OpenFlux'].filter(Boolean);
+  const running = [state.active && 'DPI', state.vlessActive && 'VPN', state.telegramActive && 'Telegram'].filter(Boolean);
   for (const [selector, active] of [['#dpi-run-state', state.active], ['#vless-run-state', state.vlessActive], ['#telegram-run-state', state.telegramActive]]) {
     $(selector).closest('.component-card').classList.toggle('is-running', Boolean(active));
   }
   $('#engine-status').textContent = running.length ? `Запущено: ${running.join(' · ')}` : 'Компоненты выключены';
   $('#status-dot').className = `status-dot ${pending || state.telegramBusy ? 'waiting' : (running.length ? 'active' : '')}`;
-  $('#protection-title').textContent = fluxActive ? 'OpenFlux · экспериментальный режим' : running.length === 3 ? 'Все компоненты запущены' : (running.length ? `Запущено компонентов: ${running.length} из 3` : 'Компоненты выключены');
+  $('#protection-title').textContent = running.length === 3 ? 'Все компоненты запущены' : (running.length ? `Запущено компонентов: ${running.length} из 3` : 'Компоненты выключены');
   const ready = [state.verifiedStrategy && 'DPI', state.vlessConfigured && 'VPN', state.telegram?.enabled && 'Telegram'].filter(Boolean);
   status('#dpi-run-state', state.active ? 'Запущен' : (state.verifiedStrategy ? 'Готов к запуску' : 'Нужен подбор'), state.active ? 'active' : '');
   status('#vless-run-state', state.vlessActive ? 'Запущен' : (state.vlessConfigured ? 'Готов к запуску' : 'Не настроен'), state.vlessActive ? 'active' : '');
@@ -653,23 +638,6 @@ async function handleAction(button) {
   }
   if(id==='stop-for-dpi-edit')return stopDpi(false);
   if(id==='reset-dpi-command')return resetDpiDefaults();
-  if(id==='configure-openflux' || (id==='toggle-openflux'&&!state.openFlux.configured)) {
-    let dialog=$('#openflux-dialog');
-    if(!dialog) {
-      dialog=document.createElement('dialog');dialog.id='openflux-dialog';
-      dialog.innerHTML='<h2>Подключение OpenFlux</h2><p>Вставьте openflux:// от настроенного выходного узла. Без него выхода в интернет не будет. Это экспериментальная версия: работа в вашей сети пока не проверена.</p><label for="openflux-input">Ссылка подключения</label><textarea id="openflux-input" rows="3" autocomplete="off" spellcheck="false" placeholder="openflux://v1/…"></textarea><p class="muted">Ключ хранится только на телефоне. Никому его не пересылайте.</p><div class="card-actions"><button class="button primary" id="save-openflux">Сохранить</button><button class="text-button" id="cancel-openflux">Закрыть</button></div>';
-      document.body.append(dialog);
-      dialog.addEventListener('close',()=>{$('#openflux-input').value='';});
-    }
-    dialog.showModal();$('#openflux-input').focus();return;
-  }
-  if(id==='cancel-openflux') {$('#openflux-dialog').close();return;}
-  if(id==='save-openflux') return perform('save','Проверяю ссылку OpenFlux…',()=>window.localRoute.saveOpenFlux($('#openflux-input').value),()=>$('#openflux-dialog').close());
-  if(id==='toggle-openflux') {
-    const active=['starting','connecting','connected'].includes(state.openFlux.phase);
-    if(!active && (state.active||state.vlessActive) && !await confirmAction('Для эксперимента OpenFlux остановим DPI и VPN. Продолжить?','Включить OpenFlux')) return;
-    return perform('openflux',active?'Останавливаю OpenFlux…':'Запускаю OpenFlux…',()=>active?window.localRoute.stopOpenFlux():window.localRoute.startOpenFlux());
-  }
   if(id==='open-guide'){showGuide();return;}
   if(id==='cancel-operation')return stopDpi(true);
   if(id==='back-settings'){navigate(settingsReturnPage);return;}

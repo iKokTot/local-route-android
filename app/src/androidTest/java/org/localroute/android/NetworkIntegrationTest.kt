@@ -440,6 +440,11 @@ class NetworkIntegrationTest {
             await(60000) {TelegramProxyRuntime.state.value.phase in setOf(TelegramProxyPhase.LISTENING,TelegramProxyPhase.ERROR)}
             assertEquals(TelegramProxyPhase.LISTENING,TelegramProxyRuntime.state.value.phase)
             TelegramMtprotoProbe.check(settings.secret(),dc=-2,timeout=45000)
+            // Regression in 2.7.0: unencrypted HTTP/2 media packets with >15 padding bytes closed the session.
+            for (padding in listOf(16, 256)) {
+                TelegramMtprotoProbe.check(settings.secret(),dc=-2,timeout=45000,paddingBytes=padding)
+            }
+            assertTrue("Expected the HTTP/2 media route", TelegramProxyRuntime.state.value.logs.any { it.contains("media → CF HTTP/2") })
             assertTrue(NativeProxy.nativeIsRunning())
         } finally { NativeProxy.nativeStop();Thread.sleep(1000) }
     }

@@ -1,14 +1,5 @@
 # Local Route Android — third-party notices
 
-## Experimental OpenFlux integration
-
-OpenFlux, copyright p1neappleXpress and contributors, GPL-3.0-or-later.
-Pinned source: https://github.com/p1neappleXpress/OpenFlux/tree/f492a1a33b7581ad8f88118f97e0b866adda3cdc
-(v0.17.1). The isolated executable uses the upstream mobile module, including
-its transitive dependencies. Local adapter source: scripts/openflux-helper/main.go.
-Build instructions: docs/OPENFLUX.md. Full GPL-3.0 text is included in this app.
-Notices for 37 linked Go modules and the Go runtime are bundled under licenses/openflux/.
-
 ## Licence of this Android project
 
 Local Route Android is GPL-3.0-or-later. A complete license copy is packaged as
@@ -68,13 +59,13 @@ are packaged as `hev-socks5-tunnel-MIT.txt`, `hev-task-system-MIT.txt`,
 
 ## Telegram WebSocket engine
 
-* **tg-ws-proxy-rs** 2.7.0 — MIT, copyright (c) 2026 valnesfjord.
+* **tg-ws-proxy-rs** 2.7.3 — MIT, copyright (c) 2026 valnesfjord.
   Rust port of **Flowseal/tg-ws-proxy** (MIT, copyright Flowseal and contributors).
-  Exact source: https://github.com/valnesfjord/tg-ws-proxy-rs/tree/53f392280a370199ffe5c6ef0ac88808ed17c575
+  Exact source: https://github.com/valnesfjord/tg-ws-proxy-rs/tree/944256c70699799886e890560c79eb461e450b6f
   Also pinned as `app/src/main/rust/tg-ws-proxy-rs` Git submodule.
   Only the JNI core is included; the upstream Android UI is not included.
-  Native library extracted from the official 2.7.0 universal APK, SHA-256:
-  `c88cc54442958803eb8a99abc7d2c2052dcd33ca61adf6d2a86d7e28eed6d0ae`.
+  Native library extracted from the official 2.7.3 universal APK, SHA-256:
+  `bbdbe7b717a393b71cef76ea89c974c8f1a639352863de3035589ae8a369c254`.
   The JNI class name is retained for binary compatibility.
 * The complete upstream MIT license and notices for the pinned Cargo.lock's
   182 registry packages are bundled under `licenses/tgws/`. This is a conservative

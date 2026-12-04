@@ -92,15 +92,12 @@ class SharedInterfaceTest {
         assertEquals(false,js("Boolean(document.querySelector('#strategy-tests').offsetParent)"))
         js("refreshState();navigate('control')")
     }
-    @Test fun openFluxNeedsProfileAndDoesNotPretendToBeConnected() {
+    @Test fun overviewHasOnlySupportedModes() {
         attach()
-        js("navigate('control');document.querySelector('#toggle-openflux').click()")
-        await("Boolean(document.querySelector('#openflux-dialog')?.open)")
-        assertEquals(true,js("document.querySelector('#openflux-dialog').textContent.includes('Без него выхода в интернет не будет')"))
-        assertEquals(false,js("state.openFlux.phase==='connected'"))
-        instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
-        await("!document.querySelector('#openflux-dialog').open")
-        assertEquals(true,js("document.querySelector('#openflux-input').value===''"))
+        js("navigate('control')")
+        assertEquals(3, (js("document.querySelectorAll('.component-grid .component-card').length") as Number).toInt())
+        assertEquals(false, js("Boolean(document.querySelector('#openflux-card, #openflux-dialog'))"))
+        assertEquals(false, js("'openFlux' in state"))
     }
     @Test fun connectionReportIsCompactAndDiagnosticsHaveInsets() {
         attach()

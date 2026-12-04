@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <queries>
+        <provider android:authorities="org.localroute.networkprobe" />
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
         <package android:name="com.google.android.youtube" />
         <package android:name="com.discord" />
@@ -19,10 +20,6 @@
         <service android:name=".tunnel.CombinedVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false" android:foregroundServiceType="specialUse">
             <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Совместные локальные и серверные маршруты DPI/VLESS"/>
-        </service>
-        <service android:name=".openflux.OpenFluxVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false" android:foregroundServiceType="specialUse">
-            <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Экспериментальный пользовательский OpenFlux туннель"/>
         </service>
         <service android:name=".telegram.TelegramProxyService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Локальный MTProto WebSocket прокси для Telegram"/>

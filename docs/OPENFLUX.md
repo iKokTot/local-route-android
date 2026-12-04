@@ -1,5 +1,7 @@
 # OpenFlux integration (Android 0.24.17)
 
+Historical notes. OpenFlux was removed from the Android application in 0.24.18.
+
 Experimental standalone Android IPv4 VPN using OpenFlux v0.17.1, revision
 `f492a1a33b7581ad8f88118f97e0b866adda3cdc` (GPL-3.0-or-later).
 This does not supply an exit node, promise access in a restricted network, or

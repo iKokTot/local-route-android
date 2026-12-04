@@ -1,6 +1,6 @@
 # TGWs Rust dependency notices
 
-Pinned tg-ws-proxy-rs 2.7.0 Cargo.lock; conservative superset including host/dev crates.
+Pinned tg-ws-proxy-rs 2.7.3 Cargo.lock; conservative superset including host/dev crates.
 
 * aes-0.8.4: MIT OR Apache-2.0
 * aho-corasick-1.1.4: Unlicense OR MIT

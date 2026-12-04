@@ -29,18 +29,13 @@ class SharedRouteHost(
     private val stopVpn: () -> Unit,
     private val startTelegram: () -> Unit,
     private val stopTelegram: () -> Unit,
-    private val addTile: (ShortcutMode) -> Unit,
-    private val startOpenFlux: () -> Unit
+    private val addTile: (ShortcutMode) -> Unit
 ) {
     companion object { const val ORIGIN = "https://localroute.invalid/" }
     private val profile = ProfileStore(activity)
     private val servers = VlessStore(activity)
     private val telegram = TelegramProxySettings(activity)
     private val updates = org.localroute.android.updates.UpdateStore(activity)
-    private val openFlux by lazy { org.localroute.android.openflux.OpenFluxStore(activity) }
-    private fun stopOpenFlux() {
-        if(org.localroute.android.openflux.OpenFluxRuntime.active()) activity.startService(Intent(activity,org.localroute.android.openflux.OpenFluxVpnService::class.java).setAction(org.localroute.android.openflux.OpenFluxVpnService.STOP))
-    }
     private val installedApps by lazy {
         val manager = activity.packageManager
         manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -110,7 +105,7 @@ class SharedRouteHost(
         activity.lifecycleScope.launch {
             if (webView.url?.startsWith(ORIGIN) != true) return@launch
             val readonly = method in setOf("readState", "checkUpdates", "dismissUpdate", "openUpdate")
-            val stopping = method in setOf("stopAll", "stopEngine", "stopTelegram", "stopVless", "stopOpenFlux")
+            val stopping = method in setOf("stopAll", "stopEngine", "stopTelegram", "stopVless")
             if (!readonly && !stopping && operation?.isActive == true) { reply(requestId, JSONObject().put("ok",false).put("message","Дождитесь завершения операции или остановите её.")); return@launch }
             if (stopping) { operation?.cancelAndJoin(); operation = null; operationName = null }
             val current = coroutineContext[Job]
@@ -187,7 +182,6 @@ class SharedRouteHost(
                 .put("name",candidates.firstOrNull { it.id==trial.candidate }?.title ?: ""))
             .put("dpiCommand",profile.customCommand().ifBlank { AndroidStrategies.BYEDPI_ANDROID_TCP_UDP_COMMAND })
             .put("active",dpiActive()).put("vlessActive",vpnActive()).put("vlessConfigured",!current.isNullOrBlank())
-            .put("openFlux",JSONObject().put("configured",openFlux.link()!=null).put("phase",org.localroute.android.openflux.OpenFluxRuntime.phase).put("message",org.localroute.android.openflux.OpenFluxRuntime.message))
             .put("networkAvailable",CombinedRuntime.state.value.networkAvailable ?: JSONObject.NULL)
             .put("vpnCheck",JSONObject().put("verified",VlessRuntime.state.value.verified ?: JSONObject.NULL)
                 .put("checkedAt",VlessRuntime.state.value.checkedAt ?: JSONObject.NULL))
@@ -297,16 +291,7 @@ class SharedRouteHost(
                 if(!tgActive() && telegram.jointStart()) component("Telegram") { startTelegram() }
                 return response(if(failures.isEmpty())"Настроенные компоненты запущены." else "Не удалось запустить: ${failures.joinToString()}. Другие компоненты обработаны.").put("ok",failures.isEmpty())
             }
-            "saveOpenFlux" -> { check(!org.localroute.android.openflux.OpenFluxRuntime.active()); openFlux.save(payload as? String ?: ""); return response("Подключение OpenFlux сохранено на телефоне") }
-            "startOpenFlux" -> {
-                require(openFlux.link()!=null) { "Добавьте ссылку от выходного узла" }
-                stopDpi(); stopVpn(); awaitStopped(dpi=true,vpn=true)
-                check(!dpiActive() && !vpnActive()) { "Сначала остановите DPI и VPN" }
-                org.localroute.android.openflux.OpenFluxRuntime.update("starting","Ожидаем разрешение Android…")
-                startOpenFlux()
-            }
-            "stopOpenFlux" -> stopOpenFlux()
-            "stopAll" -> { stopOpenFlux(); stopDpi(); stopVpn(); stopTelegram(); awaitStopped(dpi=true,vpn=true) }
+            "stopAll" -> { stopDpi(); stopVpn(); stopTelegram(); awaitStopped(dpi=true,vpn=true) }
             "addTile" -> addTile(ShortcutMode.valueOf(payload as String))
             "open" -> {
                 val url=payload as? String ?: ""; require(url in setOf("https://t.me/localroutedpi","https://max.ru/channel_LocalRoute","https://github.com/iKokTot/local-route"))
@@ -359,8 +344,6 @@ class SharedRouteHost(
         return AndroidStrategies.candidates(profile.lastSuccessfulStrategy(),profile.customCommand())
     }
     private suspend fun startLocal(requested: DpiStrategy?=null) {
-        stopOpenFlux()
-        check(withTimeoutOrNull(10_000) { while(org.localroute.android.openflux.OpenFluxRuntime.active()) delay(100); true }==true) { "OpenFlux ещё останавливается" }
         if(dpiActive()) return
         require(profile.selectedServices().isNotEmpty() || profile.customDomains().isNotEmpty())
         val strategy=requested ?: AndroidStrategies.resolve(profile.lastSuccessfulStrategy(),profile.customCommand()) ?: AndroidStrategies.custom(profile.customCommand()) ?: AndroidStrategies.all.first()
@@ -369,8 +352,6 @@ class SharedRouteHost(
         check(withTimeoutOrNull(90_000) { while(LocalDpiRuntime.state.value.phase==EnginePhase.STARTING) delay(100); LocalDpiRuntime.state.value.phase==EnginePhase.ACTIVE }==true)
     }
     private suspend fun startServer() {
-        stopOpenFlux()
-        check(withTimeoutOrNull(10_000) { while(org.localroute.android.openflux.OpenFluxRuntime.active()) delay(100); true }==true) { "OpenFlux ещё останавливается" }
         if(vpnActive()) return
         require(!servers.uri().isNullOrBlank())
         VlessRuntime.update(TunnelState.Connecting,"Ожидаем разрешение Android и запуск VPN…")

@@ -19,13 +19,11 @@ android {
     defaultConfig {
         applicationId = providers.gradleProperty("applicationId").getOrElse("org.localroute.community")
         manifestPlaceholders["applicationLabel"] = providers.gradleProperty("applicationLabel").getOrElse("Local Route")
-        minSdk = 26; targetSdk = 35; versionCode = 41; versionName = "0.24.17"
+        minSdk = 26; targetSdk = 35; versionCode = 42; versionName = "0.24.18"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/tgwsJniLibs"))
-    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/openfluxJniLibs"))
-    sourceSets.getByName("androidTest").jniLibs.srcDir(layout.buildDirectory.dir("generated/openfluxTestJniLibs"))
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -108,21 +106,6 @@ val prepareHevSources = tasks.register("prepareHevSources") {
     }
 }
 
-val checkOpenFlux = tasks.register("checkOpenFlux") {
-    doLast {
-        val revision=layout.buildDirectory.file("generated/openfluxJniLibs/revision.txt").get().asFile
-        check(revision.isFile && revision.readText().trim()=="f492a1a33b7581ad8f88118f97e0b866adda3cdc") {
-            "Rebuild pinned OpenFlux 0.17.1 helpers; see docs/OPENFLUX.md"
-        }
-        listOf("arm64-v8a","armeabi-v7a","x86_64").forEach { abi ->
-            check(layout.buildDirectory.file("generated/openfluxJniLibs/$abi/libopenflux.so").get().asFile.isFile) {
-                "Build pinned OpenFlux helpers first; see docs/OPENFLUX.md ($abi missing)"
-            }
-        }
-    }
-}
-tasks.named("preBuild").configure { dependsOn(checkOpenFlux) }
-
 tasks.register<Exec>("buildHevSocks5Tunnel") {
     group = "build"
     dependsOn(prepareHevSources)
@@ -148,16 +131,16 @@ val prepareLibbox = tasks.register("prepareLibbox") {
 tasks.named("preBuild").configure { dependsOn(prepareLibbox) }
 
 val prepareTgws = tasks.register("prepareTgws") {
-    inputs.property("version", "2.7.0")
-    val archive = layout.buildDirectory.file("downloads/tgws-2.7.0.apk")
+    inputs.property("version", "2.7.3")
+    val archive = layout.buildDirectory.file("downloads/tgws-2.7.3.apk")
     val destination = layout.buildDirectory.dir("generated/tgwsJniLibs")
     outputs.dir(destination)
     doLast {
         val apk = archive.get().asFile
         apk.parentFile.mkdirs()
-        if (!apk.isFile) URL("https://github.com/valnesfjord/tg-ws-proxy-rs/releases/download/v2.7.0/tg-ws-proxy-rs-android-2.7.0-universal.apk").openStream().use { input -> apk.outputStream().use(input::copyTo) }
+        if (!apk.isFile) URL("https://github.com/valnesfjord/tg-ws-proxy-rs/releases/download/v2.7.3/tg-ws-proxy-rs-android-2.7.3-universal.apk").openStream().use { input -> apk.outputStream().use(input::copyTo) }
         val digest = MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
-        check(digest == "c88cc54442958803eb8a99abc7d2c2052dcd33ca61adf6d2a86d7e28eed6d0ae") { "TGWs artifact checksum mismatch" }
+        check(digest == "bbdbe7b717a393b71cef76ea89c974c8f1a639352863de3035589ae8a369c254") { "TGWs artifact checksum mismatch" }
         ZipFile(apk).use { zip ->
             listOf("arm64-v8a", "armeabi-v7a", "x86_64").forEach { abi ->
                 val entry = zip.getEntry("lib/$abi/libtg_ws_proxy_jni.so") ?: error("Missing TGWs ABI: $abi")
