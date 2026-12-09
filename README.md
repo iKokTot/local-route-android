@@ -1,12 +1,13 @@
-# Local Route Android 0.24.18
+# Local Route Android 0.24.19
 
-Бесплатно, без рекламы. [Скачать APK](https://github.com/iKokTot/local-route-android/releases/tag/android-v0.24.18).
+Бесплатно, без рекламы. [Скачать APK](https://github.com/iKokTot/local-route-android/releases/tag/android-v0.24.19).
 
-В 0.24.18 Telegram-прокси обновлён до 2.7.3. Экспериментальный OpenFlux удалён
-из приложения, включая службу VPN и нативный движок.
-Сборка 0.24.18 прошла 72 модульных теста и 46 автоматических сценариев эмулятора.
-[Изменения и проверка обновления](docs/RELEASE-0.24.18.md).
-Канал Telegram: https://t.me/localroutedpi.
+Обновлены Telegram-прокси 2.8.2, libbox 1.14.7 и HEV 2.21.0.
+Исправлены маршруты Telegram, переподключение при смене сети и отображение ошибок.
+ByeDPI сохранён без изменений. Прошли 72 модульных и 50 автоматических проверок эмулятора.
+[Изменения и ограничения проверки](docs/RELEASE-0.24.19.md).
+
+[Telegram](https://t.me/localroutedpi) · [МАКС](https://max.ru/channel_LocalRoute).
 
 Ниже — описание упрощённого интерфейса, введённого в 0.24.15.
 

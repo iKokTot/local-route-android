@@ -24,12 +24,12 @@ class TelegramProxySettings(context: Context) {
     companion object {
         // Как на десктопе, TGWs имеет самостоятельный прямой выход.
         fun outboundProxy(): String? = null
-        fun routeLabel(): String = "напрямую"
+        fun routeLabel(): String = "через текущую сеть Android"
     }
     fun arguments(): String {
         val gateway = outboundProxy()
         // Explicit upstream CF list: same fallback family observed on desktop, with UI disclosure.
-        return "--host 127.0.0.1 --link-ip 127.0.0.1 --port ${port()} --secret ${secret()} --default-domains --pool-size 1 --buf-kb 64 --ws-connect-timeout 8 --tcp-fallback-timeout 8 --no-outbound-proxy" +
+        return "--host 127.0.0.1 --link-ip 127.0.0.1 --port ${port()} --secret ${secret()} --dc-ip 2:149.154.167.220 --dc-ip 4:149.154.167.220 --default-domains --no-h2 --pool-size 1 --buf-kb 64 --ws-connect-timeout 8 --tcp-fallback-timeout 8 --no-outbound-proxy" +
             (gateway?.let { " --outbound-proxy $it" } ?: "")
     }
 }

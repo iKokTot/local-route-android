@@ -436,7 +436,7 @@ class NetworkIntegrationTest {
         foreground()
         val settings=TelegramProxySettings(context)
         try {
-            assertNull(NativeProxy.nativeStart(settings.arguments()+" --pinned-upstream cfproxy"))
+            assertNull(NativeProxy.nativeStart(settings.arguments().replace(" --no-h2", "")+" --pinned-upstream cfproxy"))
             await(60000) {TelegramProxyRuntime.state.value.phase in setOf(TelegramProxyPhase.LISTENING,TelegramProxyPhase.ERROR)}
             assertEquals(TelegramProxyPhase.LISTENING,TelegramProxyRuntime.state.value.phase)
             TelegramMtprotoProbe.check(settings.secret(),dc=-2,timeout=45000)
@@ -448,6 +448,49 @@ class NetworkIntegrationTest {
             assertTrue(NativeProxy.nativeIsRunning())
         } finally { NativeProxy.nativeStop();Thread.sleep(1000) }
     }
+    @Test fun telegramDefaultMediaUsesWebSocketWithDirectFallbackConfigured() {
+        foreground()
+        val settings = TelegramProxySettings(context)
+        val arguments = settings.arguments()
+        assertTrue(arguments.contains("--no-h2"))
+        assertTrue(arguments.contains("--dc-ip 2:149.154.167.220"))
+        assertTrue(arguments.contains("--dc-ip 4:149.154.167.220"))
+        try {
+            assertNull(NativeProxy.nativeStart(arguments + " --pinned-upstream cfproxy"))
+            await(60000) { TelegramProxyRuntime.state.value.phase == TelegramProxyPhase.LISTENING }
+            TelegramMtprotoProbe.check(settings.secret(), dc=-2, timeout=45000)
+            assertFalse(TelegramProxyRuntime.state.value.logs.takeLast(4).any { it.contains("media → CF HTTP/2") })
+        } finally { NativeProxy.nativeStop(); Thread.sleep(1000) }
+    }
+
+    @Test fun telegramThroughIsolatedPhysicalEgress() {
+        val proxy = InstrumentationRegistry.getArguments().getString("egressProxy")
+        org.junit.Assume.assumeTrue("Explicit physical-interface test", proxy?.startsWith("http://10.0.2.2:") == true)
+        foreground()
+        val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java)
+        assertFalse("Android VPN must be off for this test", connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true)
+        val settings = TelegramProxySettings(context)
+        try {
+            assertNull(NativeProxy.nativeStart(settings.arguments().replace("--no-outbound-proxy", "--outbound-proxy $proxy")))
+            await(60000) { TelegramProxyRuntime.state.value.phase == TelegramProxyPhase.LISTENING }
+            for (dc in listOf(2, 4, -2)) TelegramMtprotoProbe.check(settings.secret(), dc=dc, timeout=45000)
+        } finally { NativeProxy.nativeStop(); Thread.sleep(1000) }
+    }
+
+    @Test fun telegramReportsUpstreamFailuresAfterSuccessfulProbe() {
+        TelegramProxyRuntime.starting()
+        TelegramProxyRuntime.listening()
+        TelegramProxyRuntime.checked("probe", true)
+        TelegramProxyRuntime.log("WARN CF WS DC2 timed out on test.example")
+        assertNotNull(TelegramProxyRuntime.state.value.upstreamError)
+        assertEquals(true, TelegramProxyRuntime.state.value.verified)
+        TelegramProxyRuntime.checked("probe", true)
+        assertNull(TelegramProxyRuntime.state.value.upstreamError)
+        TelegramProxyRuntime.log("INFO DC2 media HTTP/2 session closed: HTTP/2 POST returned 404 Not Found")
+        assertNotNull(TelegramProxyRuntime.state.value.upstreamError)
+        TelegramProxyRuntime.stopped()
+    }
+
     @Test fun localDpiStillStartsAndPassesHttps() {
         foreground()
         fun https(site: Int, vpn: Boolean)=context.contentResolver.query(Uri.parse("content://org.localroute.networkprobe/check?httpscheck=1&site=$site&waitvpn=${if(vpn)1 else 0}"),null,null,null,null)!!.use {check(it.moveToFirst());it.getString(0)}

@@ -186,7 +186,7 @@ class SharedRouteHost(
             .put("vpnCheck",JSONObject().put("verified",VlessRuntime.state.value.verified ?: JSONObject.NULL)
                 .put("checkedAt",VlessRuntime.state.value.checkedAt ?: JSONObject.NULL))
             .put("telegramVerified",tg.verified ?: JSONObject.NULL)
-            .put("telegramCheckMessage",tg.message)
+            .put("telegramCheckMessage",tg.message).put("telegramUpstreamError",tg.upstreamError ?: JSONObject.NULL)
             .put("telegramActive",tgActive()).put("telegramBusy",tg.phase==TelegramProxyPhase.STARTING).put("telegramError",if(tg.phase==TelegramProxyPhase.ERROR)tg.message else "")
             .put("telegram",JSONObject().put("port",telegram.port()).put("enabled",telegram.jointStart()))
             .put("vlessServers",serverList).put("vlessSubscriptions",groups).put("vlessSubscriptionSaved",(0 until stored.length()).any { stored.getJSONObject(it).optString("source").isNotBlank() })
@@ -294,7 +294,7 @@ class SharedRouteHost(
             "stopAll" -> { stopDpi(); stopVpn(); stopTelegram(); awaitStopped(dpi=true,vpn=true) }
             "addTile" -> addTile(ShortcutMode.valueOf(payload as String))
             "open" -> {
-                val url=payload as? String ?: ""; require(url in setOf("https://t.me/localroutedpi","https://max.ru/channel_LocalRoute","https://github.com/iKokTot/local-route"))
+                val url=payload as? String ?: ""; require(url in setOf("https://t.me/localroutedpi","https://max.ru/channel_LocalRoute","https://github.com/iKokTot/local-route-android"))
                 activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
             }
             "checkUpdates" -> return response(updates.check(payload == true))
@@ -317,7 +317,10 @@ class SharedRouteHost(
                     appendLine("VPN: весь интернет; исключений: ${org.localroute.android.data.VpnExclusions(activity).packages().size}")
                     appendLine("Транспорт: ${endpoint?.transport?.wireName ?: "не настроен"}; защита: ${endpoint?.security?.wireName ?: "не настроена"}")
                     appendLine("Ключи и ссылки маскируются. Адреса ошибок могут присутствовать. Отчёт не отправляется автоматически.")
-                    appendLine("--- Последние события (до 500) ---")
+                    appendLine("TG-проверка: ${TelegramProxyRuntime.state.value.verified}; ошибка: ${TelegramProxyRuntime.state.value.upstreamError ?: "нет"}")
+                    appendLine("--- Последние события TG текущего запуска ---")
+                    TelegramProxyRuntime.state.value.logs.forEach { appendLine(it) }
+                    appendLine("--- Общий журнал (до 500 событий) ---")
                     DiagnosticJournal.lines.value.forEach { appendLine(it) }
                     if(DiagnosticJournal.lines.value.isEmpty())appendLine("Событий пока нет. Повторите проблему и скопируйте отчёт снова.")
                 }

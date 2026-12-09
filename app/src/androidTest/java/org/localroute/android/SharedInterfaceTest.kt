@@ -99,6 +99,16 @@ class SharedInterfaceTest {
         assertEquals(false, js("Boolean(document.querySelector('#openflux-card, #openflux-dialog'))"))
         assertEquals(false, js("'openFlux' in state"))
     }
+    @Test fun telegramPortAndFailedUpstreamNeverShowReady() {
+        attach()
+        try {
+            fun label(verified: String, error: String) = js("state.telegramActive=true;state.telegramBusy=false;state.telegramVerified=$verified;state.telegramUpstreamError=$error;renderState();document.querySelector('#telegram-state').textContent")
+            assertEquals("Порт открыт", label("null", "null"))
+            assertEquals("Ответ получен", label("true", "null"))
+            assertEquals("Нет ответа", label("false", "null"))
+            assertEquals("Сбой соединения", label("true", "'Ошибка маршрута'"))
+        } finally { js("refreshState()") }
+    }
     @Test fun connectionReportIsCompactAndDiagnosticsHaveInsets() {
         attach()
         js("navigate('routes');renderVlessReport({results:[{label:'example.com',success:true,detail:'HTTPS-ответ получен',durationMs:123},{label:'www.wikipedia.org',success:false,level:'warning',detail:'Сайт ответил HTTP 403; это не обрыв VPN',durationMs:456}]})")
@@ -157,6 +167,7 @@ class SharedInterfaceTest {
         attach()
         val journal=org.localroute.android.core.DiagnosticJournal
         journal.clear()
+        org.localroute.android.telegram.TelegramProxyRuntime.log("TG_SESSION_SENTINEL")
         org.localroute.android.tunnel.VpnDiagnostics.startCapture()
         // More than both ring limits: mimic a busy phone rather than a three-line fixture.
         repeat(1500) { index ->
@@ -172,6 +183,7 @@ class SharedInterfaceTest {
         val expected=journal.lines.value.joinToString("\n") { org.localroute.android.core.DiagnosticRedactor.clean(it) }
         assertTrue("Clipboard lost journal tail: chars=${report.length}, expected=${expected.length}, tail=${report.takeLast(250)}",report.endsWith(expected+"\n"))
         assertTrue(report.contains("REPORT_END_SENTINEL"))
+        assertTrue("TG context must survive a saturated VPN journal", report.contains("TG_SESSION_SENTINEL"))
         assertFalse(report.contains("MUST_BE_MASKED"))
         assertFalse(report.contains("diagnostic-load-0 "))
         assertTrue("Test must exercise long report",report.length>100_000)

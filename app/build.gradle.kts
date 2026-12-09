@@ -19,7 +19,7 @@ android {
     defaultConfig {
         applicationId = providers.gradleProperty("applicationId").getOrElse("org.localroute.community")
         manifestPlaceholders["applicationLabel"] = providers.gradleProperty("applicationLabel").getOrElse("Local Route")
-        minSdk = 26; targetSdk = 35; versionCode = 42; versionName = "0.24.18"
+        minSdk = 26; targetSdk = 35; versionCode = 43; versionName = "0.24.19"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
@@ -72,7 +72,7 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     // Pinned GPL-3.0 Android binding of sing-box for VLESS. The AAR is fetched
     // by prepareLibbox and verified before Gradle packages it.
-    implementation(files("libs/libbox-1.14.4.aar"))
+    implementation(files("libs/libbox-1.14.7.aar"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
@@ -116,9 +116,9 @@ tasks.register<Exec>("buildHevSocks5Tunnel") {
 tasks.named("preBuild").configure { dependsOn("buildHevSocks5Tunnel") }
 
 val prepareLibbox = tasks.register("prepareLibbox") {
-    val artifact = file("libs/libbox-1.14.4.aar")
-    val url = "https://github.com/singbox-android/libbox/releases/download/1.14.4/libbox.aar"
-    val expectedSha256 = "d2685924a657705beda44e94c6dc499e781df1ad20d65474e3591ec2f8b96465"
+    val artifact = file("libs/libbox-1.14.7.aar")
+    val url = "https://github.com/singbox-android/libbox/releases/download/1.14.7/libbox.aar"
+    val expectedSha256 = "5876e77032dfecbe0f4d5f8ac2781a63dabcbdb9c0c121e0ed01213d55921157"
     outputs.file(artifact)
     doLast {
         artifact.parentFile.mkdirs()
@@ -131,16 +131,16 @@ val prepareLibbox = tasks.register("prepareLibbox") {
 tasks.named("preBuild").configure { dependsOn(prepareLibbox) }
 
 val prepareTgws = tasks.register("prepareTgws") {
-    inputs.property("version", "2.7.3")
-    val archive = layout.buildDirectory.file("downloads/tgws-2.7.3.apk")
+    inputs.property("version", "2.8.2")
+    val archive = layout.buildDirectory.file("downloads/tgws-2.8.2.apk")
     val destination = layout.buildDirectory.dir("generated/tgwsJniLibs")
     outputs.dir(destination)
     doLast {
         val apk = archive.get().asFile
         apk.parentFile.mkdirs()
-        if (!apk.isFile) URL("https://github.com/valnesfjord/tg-ws-proxy-rs/releases/download/v2.7.3/tg-ws-proxy-rs-android-2.7.3-universal.apk").openStream().use { input -> apk.outputStream().use(input::copyTo) }
+        if (!apk.isFile) URL("https://github.com/valnesfjord/tg-ws-proxy-rs/releases/download/v2.8.2/tg-ws-proxy-rs-android-2.8.2-universal.apk").openStream().use { input -> apk.outputStream().use(input::copyTo) }
         val digest = MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
-        check(digest == "bbdbe7b717a393b71cef76ea89c974c8f1a639352863de3035589ae8a369c254") { "TGWs artifact checksum mismatch" }
+        check(digest == "4e9c25bba9f964b44612f7ff06cd169b43081f9ef2f48a5b790d368d104b9411") { "TGWs artifact checksum mismatch" }
         ZipFile(apk).use { zip ->
             listOf("arm64-v8a", "armeabi-v7a", "x86_64").forEach { abi ->
                 val entry = zip.getEntry("lib/$abi/libtg_ws_proxy_jni.so") ?: error("Missing TGWs ABI: $abi")

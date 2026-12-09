@@ -14,8 +14,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import org.localroute.android.MainActivity
 import org.localroute.android.R
 
@@ -30,7 +28,8 @@ class TelegramProxyService : LifecycleService() {
     private var ownsProxy = false
     private var generation = 0
     private var reconnectJob: Job? = null
-    private var lastRoute: String? = null
+    private var lastDefaultNetwork: android.net.Network? = null
+    private var checkJob: Job? = null
     private var lastNetwork: android.net.Network? = null
     private val connectivity by lazy { getSystemService(android.net.ConnectivityManager::class.java) }
     private val networkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
@@ -38,22 +37,34 @@ class TelegramProxyService : LifecycleService() {
         override fun onLost(network: android.net.Network) { networkChanged(network) }
         override fun onCapabilitiesChanged(network: android.net.Network, capabilities: android.net.NetworkCapabilities) { networkChanged() }
     }
-    private fun networkChanged(lost: android.net.Network? = null) { lifecycleScope.launch {
+    private val defaultNetworkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) { networkChanged() }
+        override fun onLost(network: android.net.Network) { networkChanged() }
+    }
+    private fun physicalNetwork(lost: android.net.Network? = null): android.net.Network? {
         val candidates = connectivity.allNetworks.mapNotNull { network ->
             if(network == lost) return@mapNotNull null
             val caps=connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
             if(!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN) || !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return@mapNotNull null
             org.localroute.android.core.PhysicalNetworkSelection.Candidate(network,caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED))
         }
-        val next=org.localroute.android.core.PhysicalNetworkSelection.choose(candidates,connectivity.activeNetwork,lastNetwork)
-        if(next != lastNetwork) {
+        return org.localroute.android.core.PhysicalNetworkSelection.choose(candidates,connectivity.activeNetwork,lastNetwork)
+    }
+    private fun networkChanged(lost: android.net.Network? = null) { lifecycleScope.launch {
+        val next = physicalNetwork(lost)
+        val default = connectivity.activeNetwork
+        if(next != lastNetwork || default != lastDefaultNetwork) {
             lastNetwork=next
+            lastDefaultNetwork=default
             if(ownsProxy && next != null) reconnect()
             else if(ownsProxy) { generation++; TelegramProxyRuntime.checked("Нет подключения к интернету. Прокси ждёт сеть.",false) }
         }
     } }
     override fun onCreate() {
         super.onCreate()
+        lastNetwork = physicalNetwork()
+        lastDefaultNetwork = connectivity.activeNetwork
+        connectivity.registerDefaultNetworkCallback(defaultNetworkCallback)
         connectivity.registerNetworkCallback(android.net.NetworkRequest.Builder()
             .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),networkCallback)
@@ -61,13 +72,10 @@ class TelegramProxyService : LifecycleService() {
         lifecycleScope.launch {
             TelegramProxyRuntime.state.collect { state ->
                 if (ownsProxy && state.phase in setOf(TelegramProxyPhase.ERROR, TelegramProxyPhase.STOPPED)) stopSelf()
-                if (ownsProxy && state.phase == TelegramProxyPhase.LISTENING && state.verified == null && !state.checking) checkConnection()
+                if (ownsProxy && reconnectJob?.isActive != true && state.phase == TelegramProxyPhase.LISTENING && state.verified == null && !state.checking) checkConnection()
             }
         }
-        lifecycleScope.launch {
-            combine(org.localroute.android.localdpi.LocalDpiRuntime.state, org.localroute.android.tunnel.VlessRuntime.state) { _, _ -> TelegramProxySettings.outboundProxy() }
-                .distinctUntilChanged().collect { route -> if (ownsProxy && route != lastRoute) reconnect() }
-        }
+
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -75,7 +83,7 @@ class TelegramProxyService : LifecycleService() {
             STOP -> stopSelf()
             CHECK -> checkConnection()
             RECONNECT -> reconnect()
-            START -> if (!ownsProxy) {
+            START -> if (!ownsProxy && reconnectJob?.isActive != true) {
                 launchProxy()
             }
             else -> stopSelf()
@@ -86,24 +94,28 @@ class TelegramProxyService : LifecycleService() {
         if (!ownsProxy || reconnectJob?.isActive == true) return
         generation++
         ownsProxy = false
+        checkJob?.cancel()
         runCatching { NativeProxy.nativeStop() }
-        reconnectJob = lifecycleScope.launch { delay(500); launchProxy() }
+        reconnectJob = lifecycleScope.launch { delay(500); reconnectJob = null; launchProxy() }
     }
     private fun launchProxy() {
         generation++
         TelegramProxyRuntime.starting()
         showNotification()
         ownsProxy = true
-        lastRoute = TelegramProxySettings.outboundProxy()
+        lastNetwork = physicalNetwork()
+        lastDefaultNetwork = connectivity.activeNetwork
+        val externalVpn = connectivity.getNetworkCapabilities(lastDefaultNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
+        org.localroute.android.core.DiagnosticJournal.record("TG/ROUTE", "Сеть Android: ${if (externalVpn) "VPN" else "обычная"}; транспорт медиа: WebSocket; прямой WS + CF")
         runCatching { NativeProxy.nativeStart(TelegramProxySettings(this).arguments()) }.fold(
             { error -> if (error != null) { TelegramProxyRuntime.failed(error); stopSelf() } },
             { error -> TelegramProxyRuntime.failed(error.message ?: "Не удалось загрузить ядро Telegram"); stopSelf() })
     }
     private fun checkConnection() {
-        if (!ownsProxy || TelegramProxyRuntime.state.value.checking) return
+        if (!ownsProxy || checkJob?.isActive == true || TelegramProxyRuntime.state.value.phase != TelegramProxyPhase.LISTENING) return
         val currentGeneration = generation
         TelegramProxyRuntime.checking()
-        lifecycleScope.launch(Dispatchers.IO) {
+        checkJob = lifecycleScope.launch(Dispatchers.IO) {
             val secret = TelegramProxySettings(this@TelegramProxyService).secret()
             var success = false
             for (dc in listOf(2, 4)) {
@@ -120,7 +132,7 @@ class TelegramProxyService : LifecycleService() {
             if (currentGeneration == generation && TelegramProxyRuntime.state.value.phase == TelegramProxyPhase.LISTENING) {
                 val route = TelegramProxySettings.routeLabel()
                 TelegramProxyRuntime.checked(if (success) "Тестовый узел Telegram ответил $route. Теперь подключите прокси в Telegram и проверьте сообщения: тест не проверяет ваш аккаунт и звонки."
-                    else "Telegram не ответил $route. Прямые адреса могут быть недоступны. Включите VLESS и повторите проверку; подробности — в журнале.", success)
+                    else "Telegram не ответил $route. Попробуйте переподключить прокси или сменить сеть. Подробности — в журнале.", success)
             }
         }
     }
@@ -136,6 +148,9 @@ class TelegramProxyService : LifecycleService() {
     override fun onDestroy() {
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
         generation++
+        reconnectJob?.cancel()
+        checkJob?.cancel()
+        runCatching { connectivity.unregisterNetworkCallback(defaultNetworkCallback) }
         if (ownsProxy) runCatching { NativeProxy.nativeStop() }
         ownsProxy = false
         TelegramProxyRuntime.stopped()

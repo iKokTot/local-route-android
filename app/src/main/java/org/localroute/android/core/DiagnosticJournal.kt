@@ -39,23 +39,27 @@ object DiagnosticJournal {
     @Synchronized fun clear() {
         buffer.clear(); mutable.value=emptyList()
         // Serialized with writes so an older pending snapshot cannot resurrect the log.
-        file?.delete()
         scheduleWrite()
     }
     @Synchronized private fun scheduleWrite() {
         if(pending || file==null)return
         pending=true
-        writer.schedule({ synchronized(this) {
-            pending=false
-            val target=file ?: return@synchronized
+        writer.schedule({
+            val work = synchronized(this) {
+                pending=false
+                file?.let { it to buffer.snapshot().joinToString("\n").toByteArray() }
+            } ?: return@schedule
+            // Disk I/O never holds the monitor used by network logging callbacks.
+            val (target, bytes) = work
             var stream: java.io.FileOutputStream?=null
             try {
                 stream=target.startWrite()
-                stream.write(buffer.snapshot().joinToString("\n").toByteArray(Charsets.UTF_8))
+                stream.write(bytes)
                 target.finishWrite(stream)
             } catch(_: Exception) { stream?.let(target::failWrite) }
-        } },350,TimeUnit.MILLISECONDS)
+        },350,TimeUnit.MILLISECONDS)
     }
+
     private fun java.io.InputStream.readBytesBounded(limit: Int): ByteArray {
         val output=java.io.ByteArrayOutputStream(); val chunk=ByteArray(8192)
         while(true) { val count=read(chunk); if(count<0)break; require(output.size()+count<=limit);output.write(chunk,0,count) }

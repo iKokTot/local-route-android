@@ -295,8 +295,8 @@ function renderState() {
   const ready = [state.verifiedStrategy && 'DPI', state.vlessConfigured && 'VPN', state.telegram?.enabled && 'Telegram'].filter(Boolean);
   status('#dpi-run-state', state.active ? 'Запущен' : (state.verifiedStrategy ? 'Готов к запуску' : 'Нужен подбор'), state.active ? 'active' : '');
   status('#vless-run-state', state.vlessActive ? 'Запущен' : (state.vlessConfigured ? 'Готов к запуску' : 'Не настроен'), state.vlessActive ? 'active' : '');
-  const tgStatus = state.telegramBusy ? 'Запускается…' : (state.telegramActive ? 'Прокси готов' : (state.telegramError ? 'Ошибка прокси' : 'Выключен'));
-  const tgLevel = state.telegramBusy ? 'waiting' : (state.telegramActive ? 'active' : (state.telegramError ? 'error' : ''));
+  const tgStatus = state.telegramBusy ? 'Запускается…' : !state.telegramActive ? (state.telegramError ? 'Ошибка прокси' : 'Выключен') : state.telegramUpstreamError ? 'Сбой соединения' : state.telegramVerified === false ? 'Нет ответа' : state.telegramVerified === true ? 'Ответ получен' : 'Порт открыт';
+  const tgLevel = state.telegramBusy ? 'waiting' : (state.telegramError || state.telegramUpstreamError || state.telegramVerified === false) ? 'error' : state.telegramActive && state.telegramVerified === true ? 'active' : state.telegramActive ? 'waiting' : '';
   status('#telegram-run-state', tgStatus, tgLevel);
   status('#telegram-state', tgStatus, tgLevel);
   status('#vless-state', state.vlessActive ? 'Подключён' : (state.vlessConfigured ? 'Готов к подключению' : 'Не настроен'), state.vlessActive ? 'active' : '');
@@ -306,7 +306,7 @@ function renderState() {
   const allTraffic = state.vless?.mode === 'all';
   $('#vless-detail').textContent = state.vlessConfigured ? (allTraffic ? 'Весь внешний трафик; локальная сеть и TGWs — напрямую.' : 'Выбранные сайты и приложения через ваш сервер.') : 'Добавьте VLESS-ссылку и выберите маршруты.';
   $('#telegram-detail').textContent = state.telegramActive ? 'Прокси готов. Подтвердите подключение в Telegram.' : (state.telegramError || 'После запуска подключите прокси в Telegram.');
-  $('#telegram-error').textContent = state.telegramError || '';
+  $('#telegram-error').textContent = state.telegramError || state.telegramUpstreamError || '';
   $('#vless-profile-hint').textContent = state.vlessConfigured ? 'Ссылка уже сохранена и скрыта. Вставьте новую, чтобы заменить сервер.' : `Ссылка хранится ${isAndroid()?'на телефоне':'на компьютере'} в зашифрованном виде и не попадает в журнал.`;
   $('#route-mode-title').textContent = allTraffic ? 'Через сервер VLESS' : 'Напрямую';
   $('#route-mode-description').textContent = state.vlessConfigured ? (allTraffic ? 'Сохранённый профиль: весь внешний трафик через сервер. Локальная сеть и TGWs — напрямую.' : 'Сохранённый профиль: только выбранные сайты и приложения через сервер. Остальные соединения — напрямую.') : 'После сохранения здесь появится описание маршрута для остального трафика.';
@@ -325,7 +325,7 @@ function renderState() {
     status('#vless-state', state.vlessActive ? 'Включён' : (state.vlessConfigured ? 'Готов к подключению' : 'Не настроен'), state.vlessActive ? 'active' : '');
     $('#vless-detail').textContent = state.vlessActive ? 'VPN включён. Исключённые приложения работают напрямую.' : (state.vlessConfigured ? 'Сервер выбран. Можно подключаться.' : 'Добавьте подключение, затем выберите сервер.');
     $('#telegram-detail').textContent = state.telegramActive ? 'Откройте Telegram и включите предложенный прокси.' : (state.telegramError || 'После запуска подключите прокси в Telegram.');
-    if(state.telegramActive && state.telegramVerified === false) $('#telegram-detail').textContent=state.telegramCheckMessage || 'Прокси запущен, но Telegram пока не ответил.';
+    if(state.telegramActive && (state.telegramVerified === false || state.telegramUpstreamError)) $('#telegram-detail').textContent=state.telegramUpstreamError || state.telegramCheckMessage || 'Прокси запущен, но Telegram пока не ответил.';
     if(state.networkAvailable === false) {
       if(state.vlessActive) {status('#vless-state','Ожидание сети','waiting');$('#vless-detail').textContent='Нет подключения к интернету. VPN остаётся запущенным и ждёт сеть.';}
       if(state.active) $('#dpi-detail').textContent='Нет подключения к интернету. DPI ждёт сеть.';
@@ -713,7 +713,7 @@ async function handleAction(button) {
     });
   }
   if (id === 'run-check' || id === 'refresh-log') { await refreshState(); return; }
-  const links = { 'open-release-channel': 'https://t.me/localroutedpi', 'open-max-channel': 'https://max.ru/channel_LocalRoute', 'open-repository': 'https://github.com/iKokTot/local-route' };
+  const links = { 'open-release-channel': 'https://t.me/localroutedpi', 'open-max-channel': 'https://max.ru/channel_LocalRoute', 'open-repository': 'https://github.com/iKokTot/local-route-android' };
   if (links[id]) await window.localRoute.open(links[id]);
 }
 document.addEventListener('click', (event) => {

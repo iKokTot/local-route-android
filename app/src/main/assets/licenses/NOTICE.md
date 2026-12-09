@@ -28,7 +28,7 @@ this repository is the intended source location when publication is authorised.
   Source: https://github.com/heiher/hev-socks5-tunnel
   License: https://github.com/heiher/hev-socks5-tunnel/blob/main/LICENSE
   Vendored as the `app/src/main/jni/hev-socks5-tunnel` Git submodule at
-  `c5584feca8f6df70ee53eb2879e034b849a3d15a` (2.19.3).
+  `74a76b9eca60f34b72f333f8664d353a0c9adf20` (2.21.0).
 
 The native source is linked into the APK. Matching source, exact revisions and
 license texts must accompany every distributed APK.
@@ -52,20 +52,20 @@ are packaged as `hev-socks5-tunnel-MIT.txt`, `hev-task-system-MIT.txt`,
 * **sing-box / libbox** — GPL-3.0-or-later, copyright SagerNet and
   contributors. Source: https://github.com/SagerNet/sing-box
   Android binding source: https://github.com/singbox-android/libbox
-  Published artifact: `libbox.aar` 1.14.4, downloaded only at build time from
+  Published artifact: `libbox.aar` 1.14.7, downloaded only at build time from
   the binding project's release, SHA-256
-  `d2685924a657705beda44e94c6dc499e781df1ad20d65474e3591ec2f8b96465`.
+  `5876e77032dfecbe0f4d5f8ac2781a63dabcbdb9c0c121e0ed01213d55921157`.
   It powers the optional VLESS mode and is not affiliated with Local Route.
 
 ## Telegram WebSocket engine
 
-* **tg-ws-proxy-rs** 2.7.3 — MIT, copyright (c) 2026 valnesfjord.
+* **tg-ws-proxy-rs** 2.8.2 — MIT, copyright (c) 2026 valnesfjord.
   Rust port of **Flowseal/tg-ws-proxy** (MIT, copyright Flowseal and contributors).
-  Exact source: https://github.com/valnesfjord/tg-ws-proxy-rs/tree/944256c70699799886e890560c79eb461e450b6f
+  Exact source: https://github.com/valnesfjord/tg-ws-proxy-rs/tree/02a82961a4588882f8604f50df781e5918997c32
   Also pinned as `app/src/main/rust/tg-ws-proxy-rs` Git submodule.
   Only the JNI core is included; the upstream Android UI is not included.
-  Native library extracted from the official 2.7.3 universal APK, SHA-256:
-  `bbdbe7b717a393b71cef76ea89c974c8f1a639352863de3035589ae8a369c254`.
+  Native library extracted from the official 2.8.2 universal APK, SHA-256:
+  `4e9c25bba9f964b44612f7ff06cd169b43081f9ef2f48a5b790d368d104b9411`.
   The JNI class name is retained for binary compatibility.
 * The complete upstream MIT license and notices for the pinned Cargo.lock's
   182 registry packages are bundled under `licenses/tgws/`. This is a conservative

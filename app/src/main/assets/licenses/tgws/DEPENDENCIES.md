@@ -1,6 +1,6 @@
 # TGWs Rust dependency notices
 
-Pinned tg-ws-proxy-rs 2.7.3 Cargo.lock; conservative superset including host/dev crates.
+Pinned tg-ws-proxy-rs 2.8.2 Cargo.lock; conservative superset including host/dev crates.
 
 * aes-0.8.4: MIT OR Apache-2.0
 * aho-corasick-1.1.4: Unlicense OR MIT
@@ -34,6 +34,7 @@ Pinned tg-ws-proxy-rs 2.7.3 Cargo.lock; conservative superset including host/dev
 * displaydoc-0.2.7: MIT OR Apache-2.0
 * either-1.17.0: MIT OR Apache-2.0
 * equivalent-1.0.2: Apache-2.0 OR MIT
+* errno-0.3.14: MIT OR Apache-2.0
 * find-msvc-tools-0.1.9: MIT OR Apache-2.0
 * fnv-1.0.7: Apache-2.0 / MIT
 * form_urlencoded-1.2.2: MIT OR Apache-2.0
@@ -109,10 +110,12 @@ Pinned tg-ws-proxy-rs 2.7.3 Cargo.lock; conservative superset including host/dev
 * serde-1.0.229: MIT OR Apache-2.0
 * serde_core-1.0.229: MIT OR Apache-2.0
 * serde_derive-1.0.229: MIT OR Apache-2.0
+* serde_json-1.0.154: MIT OR Apache-2.0
 * sha1-0.10.7: MIT OR Apache-2.0
 * sha2-0.10.9: MIT OR Apache-2.0
 * sharded-slab-0.1.7: MIT
 * shlex-2.0.1: MIT OR Apache-2.0
+* signal-hook-registry-1.4.8: MIT OR Apache-2.0
 * simd_cesu8-1.2.0: Apache-2.0 OR MIT
 * simdutf8-0.1.5: MIT OR Apache-2.0
 * slab-0.4.12: MIT
@@ -184,3 +187,4 @@ Pinned tg-ws-proxy-rs 2.7.3 Cargo.lock; conservative superset including host/dev
 * zerotrie-0.2.4: Unicode-3.0
 * zerovec-0.11.6: Unicode-3.0
 * zerovec-derive-0.11.3: Unicode-3.0
+* zmij-1.0.23: MIT
